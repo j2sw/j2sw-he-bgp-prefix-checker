@@ -32,7 +32,8 @@ test("Pages endpoint returns cross-origin errors and returns lookup results for 
   const list = (router, name) => tr("4", router, name, "verified", "checked", "1", "verified",
     `<a href="/index.php?cmd=display_prefix_list&amp;router=${router}&amp;name=${name}&amp;which=existing">DISPLAY</a>`);
   const session = (ip, router) => tr(ip, router, "ESTAB", "1", "0", '<a href="/index.php">DISPLAY</a>', "good", "updated");
-  context.mock.method(globalThis, "fetch", async url => {
+  context.mock.method(globalThis, "fetch", async requestUrl => {
+    const url = new URL(requestUrl);
     assert.equal(url.origin, "https://routing.he.net");
     const params = url.searchParams;
     const response = {
@@ -65,4 +66,13 @@ test("Pages endpoint returns cross-origin errors and returns lookup results for 
   const scoped = (await (await run({prefix, asn:"17303", peer})).json()).result;
   assert.match(scoped, /Exact prefix appears in the received-routes snapshot/);
   assert.ok(!scoped.includes(kc));
+});
+
+
+test("upstream failures preserve the HE HTTP status", async context => {
+  context.mock.method(globalThis, "fetch", async () => new Response("Unavailable", {status: 503}));
+  const request = new Request("https://worker.example/api/check?prefix=74.188.242.0%2F24&asn=17303");
+  const response = await worker.fetch(request, {PAGES_ORIGIN: pagesOrigin});
+  assert.equal(response.status, 502);
+  assert.match((await response.json()).result, /routing.he.net returned HTTP 503/);
 });

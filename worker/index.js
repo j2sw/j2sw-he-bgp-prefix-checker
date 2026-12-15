@@ -2,6 +2,7 @@ const origin = "https://routing.he.net";
 const cidrPattern = "[0-9a-f:.]+/\\d{1,3}";
 
 class InputError extends Error {}
+class SourceError extends Error {}
 
 function safe(value) {
   return String(value).replace(/[&<>"']/g, char => ({
@@ -123,10 +124,32 @@ function rows(html) {
   );
 }
 
-async function getPage(url) {
+async function getPage(url, redirected = false) {
   if (url.origin !== origin || !["/", "/index.php"].includes(url.pathname)) throw new Error("Unexpected HE link.");
-  const response = await fetch(url, {redirect: "error", signal: AbortSignal.timeout(15000)});
-  if (!response.ok || !response.body) throw new Error("Could not load the HE snapshot.");
+  let response;
+  try {
+    response = await fetch(url.href, {
+      redirect: "manual",
+      headers: {Accept: "text/html, text/plain", "User-Agent": "J2SW-HE-Prefix-Checker/1.0"},
+      signal: AbortSignal.timeout(15000)
+    });
+  } catch (error) {
+    console.error("HE request failed", error.name, error.message);
+    throw new SourceError(error.name === "TimeoutError" ? "routing.he.net timed out." : "The checker could not connect to routing.he.net.");
+  }
+  if (response.status >= 300 && response.status < 400) {
+    const location = response.headers.get("Location");
+    const next = location && new URL(location, url);
+    if (next && next.origin === origin && ["/", "/index.php"].includes(next.pathname) &&
+        next.href !== url.href && !redirected) {
+      await response.body?.cancel();
+      return getPage(next, true);
+    }
+  }
+  if (!response.ok || !response.body) {
+    await response.body?.cancel();
+    throw new SourceError(`routing.he.net returned HTTP ${response.status}.`);
+  }
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let size = 0;
@@ -377,7 +400,9 @@ export default {
       }
       result = await lookup(target, asn, peer);
     } catch (error) {
-      const message = error instanceof InputError ? error.message : "Could not read routing.he.net. Try the lookup again.";
+      const message = error instanceof InputError || error instanceof SourceError
+        ? error.message : "Could not read the routing.he.net response. Try the lookup again.";
+      if (!(error instanceof InputError || error instanceof SourceError)) console.error("HE lookup failed", error.name, error.message);
       status = error instanceof InputError ? 400 : 502;
       result = `<section class="error" role="alert"><p>${safe(message)}</p></section>`;
     }
