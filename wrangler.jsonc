@@ -1,0 +1,8 @@
+{
+  "name": "j2sw-he-bgp-prefix-checker",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-12-14",
+  "vars": {
+    "PAGES_ORIGIN": "https://j2sw.github.io"
+  }
+}

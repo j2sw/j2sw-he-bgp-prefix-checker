@@ -1,0 +1,9 @@
+{
+  "name": "j2sw-he-bgp-prefix-checker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test"
+  }
+}
