@@ -25,7 +25,7 @@ jobs:
       - run: npm test
       - run: npm run build
         env:
-          HE_WORKER_URL: ${{ vars.HE_WORKER_URL }}
+          HE_WORKER_URL: ${{ vars.HE_WORKER_URL || 'https://he-prefix-checker.j2sw.com' }}
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v3
         with:
